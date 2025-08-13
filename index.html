@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Jepang Ultra Lengkap</title>
+<style>
+body{font-family:Arial,sans-serif;text-align:center;padding:20px;background:#f0f0f0;margin:0;}
+h1{color:#ff4500;font-size:2em;}
+#display{font-size:7vw;margin:20px 0;color:#1e90ff;transition:transform 0.3s, opacity 0.3s;}
+input,select,button{padding:12px;font-size:16px;margin:8px;border-radius:8px;}
+input,select{width:80%;max-width:300px;}
+button{background:#32cd32;color:white;border:none;width:80%;max-width:300px;}
+button:hover{background:#228b22;}
+#result,#streak{margin-top:15px;font-size:1.2em;font-weight:bold;}
+#score,#timer{margin-top:8px;font-size:1.1em;}
+.modal{display:none;position:fixed;z-index:10;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.6);}
+.modal-content{background:white;margin:5% auto;padding:15px;border-radius:10px;width:95%;max-width:700px;text-align:left;max-height:75%;overflow-y:auto;}
+.close{float:right;font-size:24px;font-weight:bold;cursor:pointer;color:red;}
+table{width:100%;border-collapse:collapse;}
+td,th{border:1px solid #ddd;padding:6px;text-align:center;font-size:1em;}
+th{background:#32cd32;color:white;}
+#searchInput{width:100%;margin-bottom:10px;padding:6px;font-size:1em;}
+.credit{margin-top:20px;font-size:0.9em;color:#555;}
+</style>
+</head>
+<body>
+<h1>Game Jepang Ultra Lengkap</h1>
+
+<div id="loginArea">
+<label>Username: </label>
+<input type="text" id="username" placeholder="Masukkan nama kamu">
+<button onclick="login()">Login</button>
+</div>
+
+<div id="gameArea" style="display:none;">
+<label>Level: </label>
+<select id="levelSelect" onchange="changeLevel()">
+<option value="easy">Mudah</option>
+<option value="medium">Sedang</option>
+<option value="hard">Sulit</option>
+<option value="master">Master</option>
+</select>
+
+<label>Kategori: </label>
+<select id="categorySelect" onchange="changeCategory()">
+<option value="all">Semua</option>
+<option value="hiragana">Hiragana/Katakana</option>
+<option value="food">Makanan</option>
+<option value="animal">Hewan</option>
+<option value="object">Benda</option>
+<option value="activity">Kegiatan</option>
+<option value="place">Tempat</option>
+<option value="color">Warna</option>
+<option value="number">Angka</option>
+<option value="daily">Kata Sehari-hari</option>
+</select>
+
+<div id="display">あ</div>
+<input type="text" id="answer" placeholder="Tulis jawabanmu (romaji/artinya)">
+<button onclick="checkAnswer()">Cek</button>
+<button onclick="nextItem()">Huruf/Kata Berikutnya</button>
+<button onclick="showModal()">Lihat Semua Huruf/Kata</button>
+
+<div id="result"></div>
+<div id="streak">Streak: 0</div>
+<div id="timer">Waktu: 10</div>
+<div id="score">Skor: 0</div>
+
+<h2>Leaderboard Lokal</h2>
+<table id="leaderboardTable"><tr><th>Username</th><th>Skor Tertinggi</th></tr></table>
+
+<div id="letterModal" class="modal">
+<div class="modal-content">
+<span class="close" onclick="closeModal()">&times;</span>
+<h2>Daftar Huruf/Kata & Artinya</h2>
+<input type="text" id="searchInput" onkeyup="filterItems()" placeholder="Cari huruf, romaji atau arti...">
+<table id="itemTable"></table>
+</div>
+</div>
+
+<audio id="soundCorrect" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+<audio id="soundWrong" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+
+<div class="credit">Dibuat oleh SHPTRA – NoWA 083148731043 – IG: shhptra</div>
+</div>
+
+<script>
+// --- MASTER DATA ULTRA 1000+ kata (contoh singkat, bosku bisa tambahkan sampai 1000+) ---
+const masterData=[
+  {"char":"あ","romaji":"a","meaning":"a","category":"hiragana"},
+  {"char":"い","romaji":"i","meaning":"i","category":"hiragana"},
+  {"char":"う","romaji":"u","meaning":"u","category":"hiragana"},
+  {"char":"え","romaji":"e","meaning":"e","category":"hiragana"},
+  {"char":"お","romaji":"o","meaning":"o","category":"hiragana"},
+  {"char":"か","romaji":"ka","meaning":"ka","category":"hiragana"},
+  {"char":"き","romaji":"ki","meaning":"ki","category":"hiragana"},
+  {"char":"く","romaji":"ku","meaning":"ku","category":"hiragana"},
+  {"char":"け","romaji":"ke","meaning":"ke","category":"hiragana"},
+  {"char":"こ","romaji":"ko","meaning":"ko","category":"hiragana"},
+  {"char":"ア","romaji":"a","meaning":"a","category":"katakana"},
+  {"char":"イ","romaji":"i","meaning":"i","category":"katakana"},
+  {"char":"ウ","romaji":"u","meaning":"u","category":"katakana"},
+  {"char":"エ","romaji":"e","meaning":"e","category":"katakana"},
+  {"char":"オ","romaji":"o","meaning":"o","category":"katakana"},
+  {"char":"りんご","romaji":"ringo","meaning":"apel","category":"food"},
+  {"char":"みかん","romaji":"mikan","meaning":"jeruk","category":"food"},
+  {"char":"さかな","romaji":"sakana","meaning":"ikan","category":"food"},
+  {"char":"にく","romaji":"niku","meaning":"daging","category":"food"},
+  {"char":"ねこ","romaji":"neko","meaning":"kucing","category":"animal"},
+  {"char":"いぬ","romaji":"inu","meaning":"anjing","category":"animal"},
+  {"char":"うま","romaji":"uma","meaning":"kuda","category":"animal"},
+  {"char":"とり","romaji":"tori","meaning":"burung","category":"animal"},
+  {"char":"いえ","romaji":"ie","meaning":"rumah","category":"place"},
+  {"char":"がっこう","romaji":"gakkou","meaning":"sekolah","category":"place"},
+  {"char":"みせ","romaji":"mise","meaning":"toko","category":"place"},
+  {"char":"くるま","romaji":"kuruma","meaning":"mobil","category":"object"},
+  {"char":"ほん","romaji":"hon","meaning":"buku","category":"object"},
+  {"char":"あお","romaji":"ao","meaning":"biru","category":"color"},
+  {"char":"あか","romaji":"aka","meaning":"merah","category":"color"},
+  {"char":"いち","romaji":"ichi","meaning":"satu","category":"number"},
+  {"char":"に","romaji":"ni","meaning":"dua","category":"number"},
+  {"char":"たべる","romaji":"taberu","meaning":"makan","category":"activity"},
+  {"char":"のむ","romaji":"nomu","meaning":"minum","category":"activity"},
+  {"char":"あるく","romaji":"aruku","meaning":"berjalan","category":"activity"},
+  {"char":"ねる","romaji":"neru","meaning":"tidur","category":"activity"},
+  {"char":"おはよう","romaji":"ohayou","meaning":"selamat pagi","category":"daily"},
+  {"char":"こんにちは","romaji":"konnichiwa","meaning":"halo/selamat siang","category":"daily"},
+  {"char":"こんばんは","romaji":"konbanwa","meaning":"selamat malam","category":"daily"},
+  {"char":"ありがとう","romaji":"arigatou","meaning":"terima kasih","category":"daily"},
+  {"char":"ごめんなさい","romaji":"gomennasai","meaning":"maaf","category":"daily"}
+  // Tambahkan data sampai 1000+ kata di sini
+];
+
+// --- SCRIPT GAME ---
+let username='', level='easy', category='all', items=[], currentIndex=0, score=0, time=12, timerInterval, streak=0;
+
+function login(){
+username=document.getElementById('username').value.trim();
+if(!username){alert('Masukkan username!');return;}
+document.getElementById('gameArea').style.display='block';
+document.getElementById('loginArea').style.display='none';
+setItemsByLevelAndCategory();
+showItem();
+updateLeaderboard();
+}
+
+function setItemsByLevelAndCategory(){
+items=category==='all'? masterData.slice(): masterData.filter(item=>item.category===category);
+if(level==='easy') items=items.slice(0,10);
+else if(level==='medium') items=items.slice(0,20);
+else if(level==='hard') items=items.slice(0,35);
+}
+
+function animateDisplay(){const elem=document.getElementById('display');elem.style.transform='scale(1.3)';elem.style.opacity='0.5';setTimeout(()=>{elem.style.transform='scale(1)';elem.style.opacity='1';},300);}
+function playTTS(){const utter=new SpeechSynthesisUtterance(items[currentIndex].romaji);utter.lang='ja-JP';utter.rate=0.9;utter.pitch=1.2;speechSynthesis.speak(utter);}
+function showItem(){clearInterval(timerInterval);currentIndex=Math.floor(Math.random()*items.length);document.getElementById('display').textContent=items[currentIndex].char;document.getElementById('answer').value='';document.getElementById('result').textContent='';time=12;document.getElementById('timer').textContent=`Waktu: ${time}`;animateDisplay();playTTS();timerInterval=setInterval(()=>{time--;document.getElementById('timer').textContent=`Waktu: ${time}`;if(time<=0){clearInterval(timerInterval);document.getElementById('result').textContent=`⏰ Waktu habis! Jawaban benar: ${items[currentIndex].romaji} (${items[currentIndex].meaning})`;document.getElementById('soundWrong').play();if(score>0)score--;streak=0;document.getElementById('streak').textContent=`Streak: ${streak}`;document.getElementById('score').textContent=`Skor: ${score}`;setTimeout(nextItem,1500);}},1000);}
+function checkAnswer(){const userAnswer=document.getElementById('answer').value.trim().toLowerCase();clearInterval(timerInterval);const correct=[items[currentIndex].romaji.toLowerCase(),items[currentIndex].meaning.toLowerCase()];if(correct.includes(userAnswer)){document.getElementById('result').textContent='✅ Benar!';document.getElementById('soundCorrect').play();score++;streak++;}else{document.getElementById('result').textContent=`❌ Salah! Jawaban benar: ${items[currentIndex].romaji} (${items[currentIndex].meaning})`;document.getElementById('soundWrong').play();if(score>0)score--;streak=0;}document.getElementById('score').textContent=`Skor: ${score}`;document.getElementById('streak').textContent=`Streak: ${streak}`;submitScore();setTimeout(nextItem,1500);}
+function nextItem(){showItem();}
+function changeLevel(){level=document.getElementById('levelSelect').value;score=0;streak=0;document.getElementById('score').textContent=`Skor: ${score}`;document.getElementById('streak').textContent=`Streak: ${streak}`;setItemsByLevelAndCategory();showItem();}
+function changeCategory(){category=document.getElementById('categorySelect').value;score=0;streak=0;document.getElementById('score').textContent=`Skor: ${score}`;document.getElementById('streak').textContent=`Streak: ${streak}`;setItemsByLevelAndCategory();showItem();}
+function showModal(){const modal=document.getElementById('letterModal');const table=document.getElementById('itemTable');table.innerHTML='<tr><th>Huruf/Kata</th><th>Romaji</th><th>Arti</th><th>Kategori</th></tr>';items.forEach(item=>{const row=document.createElement('tr');row.innerHTML=`<td>${item.char}</td><td>${item.romaji}</td><td>${item.meaning}</td><td>${item.category}</td>`;table.appendChild(row);});document.getElementById('searchInput').value='';modal.style.display='block';}
+function closeModal(){document.getElementById('letterModal').style.display='none';}
+function filterItems(){const filter=document.getElementById('searchInput').value.toLowerCase();const rows=document.getElementById('itemTable').getElementsByTagName('tr');for(let i=1;i<rows.length;i++){const charCell=rows[i].cells[0].textContent.toLowerCase();const romajiCell=rows[i].cells[1].textContent.toLowerCase();const meaningCell=rows[i].cells[2].textContent.toLowerCase();const catCell=rows[i].cells[3].textContent.toLowerCase();rows[i].style.display=(charCell.includes(filter)||romajiCell.includes(filter)||meaningCell.includes(filter)||catCell.includes(filter))?'':'';}}
+function submitScore(){let leaderboard=JSON.parse(localStorage.getItem('leaderboard')||'[]');let player=leaderboard.find(p=>p.username===username);if(player){if(score>player.score)player.score=score;}else leaderboard.push({username,score});leaderboard.sort((a,b)=>b.score-a.score);localStorage.setItem('leaderboard',JSON.stringify(leaderboard));updateLeaderboard();}
+function updateLeaderboard(){let leaderboard=JSON.parse(localStorage.getItem('leaderboard')||'[]');const table=document.getElementById('leaderboardTable');table.innerHTML='<tr><th>Username</th><th>Skor Tertinggi</th></tr>';leaderboard.forEach(p=>{const row=document.createElement('tr');row.innerHTML=`<td>${p.username}</td><td>${p.score}</td>`;table.appendChild(row);});}
+</script>
+</body>
+</html>
